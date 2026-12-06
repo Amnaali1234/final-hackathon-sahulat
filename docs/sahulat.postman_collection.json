@@ -1,0 +1,64 @@
+{
+  "info": { "name": "SAHULAT API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" },
+    { "key": "serviceId", "value": "<SERVICE_ID>" },
+    { "key": "bookingId", "value": "<BOOKING_ID>" },
+    { "key": "scheduleDate", "value": "2026-12-07" }
+  ],
+  "item": [
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"customer@sahulat.demo\",\n  \"password\": \"SahulatDemo123!\"\n}" }
+      }
+    },
+    {
+      "name": "Current user",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/auth/me" }
+    },
+    {
+      "name": "List services",
+      "request": { "method": "GET", "url": "{{baseUrl}}/services?search=cleaning&minPrice=500&maxPrice=5000&sort=price-low&page=1&limit=12" }
+    },
+    {
+      "name": "Create booking",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/bookings",
+        "body": { "mode": "raw", "raw": "{\n  \"service\": \"<SERVICE_ID>\",\n  \"scheduledAt\": \"2026-12-08T10:00:00.000Z\",\n  \"address\": { \"area\": \"Gulshan\", \"city\": \"Karachi\", \"addressLine\": \"Demo address\" }\n}" }
+      }
+    },
+    {
+      "name": "Set provider availability",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/providers/availability",
+        "body": { "mode": "raw", "raw": "{\n  \"date\": \"{{scheduleDate}}\",\n  \"slots\": [{ \"start\": \"09:00\", \"end\": \"12:00\" }, { \"start\": \"13:00\", \"end\": \"17:00\" }]\n}" }
+      }
+    },
+    {
+      "name": "Review completed booking",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/reviews",
+        "body": { "mode": "raw", "raw": "{\n  \"booking\": \"{{bookingId}}\",\n  \"rating\": 5,\n  \"comment\": \"Professional and reliable service.\"\n}" }
+      }
+    },
+    {
+      "name": "Admin analytics",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/admin/analytics?from=2026-11-06T00:00:00.000Z&to=2026-12-06T23:59:59.999Z"
+      }
+    }
+  ]
+}
