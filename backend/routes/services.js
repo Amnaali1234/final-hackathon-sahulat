@@ -1,5 +1,10 @@
 const router = require('express').Router()
+const mongoose = require('mongoose')
 const Service = require('../models/Service')
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
 router.get('/', async (req, res, next) => {
   try {
@@ -15,10 +20,29 @@ router.get('/', async (req, res, next) => {
     if (typeof req.query.search === 'string' && req.query.search.length > 100) {
       return res.status(400).json({ message: 'search cannot exceed 100 characters' })
     }
+    for (const field of ['sort', 'minPrice', 'maxPrice', 'page', 'limit']) {
+      if (req.query[field] !== undefined && typeof req.query[field] !== 'string') {
+        return res.status(400).json({ message: `${field} must be a text value` })
+      }
+    }
     const filter = { active: true }
     if (req.query.category) filter.category = req.query.category
-    if (req.query.search) filter.$text = { $search: req.query.search }
+    if (req.query.search?.trim()) {
+      const terms = req.query.search.trim().split(/\s+/)
+      if (terms.length > 12) return res.status(400).json({ message: 'search cannot contain more than 12 terms' })
+      const allTermsPattern = terms.map((term) => `(?=.*${escapeRegex(term)})`).join('') + '.*'
+      const partialMatch = new RegExp(allTermsPattern, 'i')
+      filter.$or = [
+        { name: partialMatch },
+        { category: partialMatch },
+        { description: partialMatch },
+        { keywords: partialMatch },
+      ]
+    }
     if (req.query.minPrice !== undefined || req.query.maxPrice !== undefined) {
+      if ([req.query.minPrice, req.query.maxPrice].some((price) => price !== undefined && !/^\d+(?:\.\d+)?$/.test(price))) {
+        return res.status(400).json({ message: 'Provide a valid non-negative price range' })
+      }
       const minPrice = req.query.minPrice === undefined ? 0 : Number(req.query.minPrice)
       const maxPrice = req.query.maxPrice === undefined ? Number.MAX_VALUE : Number(req.query.maxPrice)
       if (!Number.isFinite(minPrice) || minPrice < 0 || !Number.isFinite(maxPrice) || maxPrice < minPrice) {
@@ -44,6 +68,9 @@ router.get('/', async (req, res, next) => {
 
 router.get('/:id', async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Service ID is invalid' })
+    }
     const service = await Service.findOne({ _id: req.params.id, active: true })
     if (!service) return res.status(404).json({ message: 'Service not found' })
     res.json({ service })

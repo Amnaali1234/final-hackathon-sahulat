@@ -27,6 +27,14 @@ app.use(
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' })
 })
+app.use('/api', async (_req, _res, next) => {
+  try {
+    await connectDB()
+    next()
+  } catch (error) {
+    next(error)
+  }
+})
 app.use('/api/auth', require('./routes/auth'))
 app.use('/api/services', require('./routes/services'))
 app.use('/api/categories', require('./routes/categories'))
@@ -72,4 +80,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { app, server, start }
+module.exports = app

@@ -23,6 +23,19 @@ const serviceImages = {
   'Utility Bills': 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=900&q=85',
   'Other Everyday Services': 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=85',
 }
+const acRepairImage = 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?auto=format&fit=crop&w=900&q=85'
+const fallbackImage = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600"><rect width="900" height="600" fill="#eaf1ec"/><path d="M340 350h220v140H340zM315 350l135-120 135 120" fill="none" stroke="#087f68" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><circle cx="450" cy="405" r="28" fill="#d6aa55"/></svg>')}`
+
+function getServiceImage(service) {
+  if (service.image) return service.image
+  if (/ac|air conditioner/i.test(service.name)) return acRepairImage
+  return serviceImages[service.category] || serviceImages['Other Everyday Services']
+}
+
+function fallbackServiceImage(event) {
+  event.currentTarget.onerror = null
+  event.currentTarget.src = fallbackImage
+}
 
 const categories = [
   { name: 'Home Services', icon: Wrench, text: 'Cleaning, plumbing and repairs' },
@@ -34,7 +47,7 @@ const categories = [
 
 function Logo({ compact = false }) {
   return <Link className={`logo ${compact ? 'logo-compact' : ''}`} to="/" aria-label="Sahulat home">
-    <span className="logo-mark"><span>S</span></span><span className="logo-word">SAHULAT</span>
+    <img className="logo-mark" src="/sahulat-logo.svg" alt="" /><span className="logo-word">SAHULAT</span>
   </Link>
 }
 
@@ -81,7 +94,7 @@ function Landing() {
   ]
   const featured = [
     { name: 'Deep Home Cleaning', category: 'Home Services', price: 2499, image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=900&q=85' },
-    { name: 'AC Repair & Service', category: 'Home Services', price: 1799, image: 'https://images.unsplash.com/photo-1631545806609-0b7a6a5bd3c4?auto=format&fit=crop&w=900&q=85' },
+    { name: 'AC Repair & Service', category: 'Home Services', price: 1799, image: acRepairImage },
     { name: 'Home Physiotherapy', category: 'Healthcare', price: 2999, image: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=900&q=85' },
   ]
   const handleHeroMove = (event) => {
@@ -193,7 +206,7 @@ function Landing() {
 
         <section className="premium-featured">
           <div className="premium-section-heading"><div><span>FEATURED SERVICES</span><h2>Popular with our customers</h2></div><Link to="/services">Browse all <ArrowRight size={17}/></Link></div>
-          <div className="featured-grid">{featured.map((item,index)=><motion.article key={item.name} initial={{opacity:0,y:24}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{delay:index*.09}}><div className="featured-image"><img src={item.image} alt={item.name}/><span><Star size={12} fill="currentColor"/> 4.9</span></div><div className="featured-body"><span>{item.category}</span><h3>{item.name}</h3><div><strong>From PKR {item.price.toLocaleString()}</strong><Link to="/services">Book Now</Link></div></div></motion.article>)}</div>
+          <div className="featured-grid">{featured.map((item,index)=><motion.article key={item.name} initial={{opacity:0,y:24}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{delay:index*.09}}><div className="featured-image"><img src={item.image} alt={item.name} onError={fallbackServiceImage}/><span><Star size={12} fill="currentColor"/> 4.9</span></div><div className="featured-body"><span>{item.category}</span><h3>{item.name}</h3><div><strong>From PKR {item.price.toLocaleString()}</strong><Link to="/services">Book Now</Link></div></div></motion.article>)}</div>
         </section>
 
         <section className="premium-safety">
@@ -258,6 +271,7 @@ function Services() {
   const [services,setServices]=useState([])
   const [categoryOptions,setCategoryOptions]=useState(categories)
   const [search,setSearch]=useState(searchParams.get('search') || '')
+  const [debouncedSearch,setDebouncedSearch]=useState(searchParams.get('search') || '')
   const [category,setCategory]=useState('')
   const [sort,setSort]=useState('name')
   const [minPrice,setMinPrice]=useState('')
@@ -265,23 +279,71 @@ function Services() {
   const [page,setPage]=useState(1)
   const [pagination,setPagination]=useState(null)
   const [error,setError]=useState('')
-  useEffect(()=>{api.get('/categories').then(({data})=>setCategoryOptions(data.categories.map(item=>({...item,icon:categories.find(c=>c.name===item.name)?.icon||Sparkles})))) .catch(()=>setError('Unable to load service categories.'))},[])
+  const [categoryError,setCategoryError]=useState('')
+  const [loading,setLoading]=useState(true)
   useEffect(()=>{
-    api.get('/services',{params:{search,category,sort,minPrice:minPrice||undefined,maxPrice:maxPrice||undefined,page,limit:9}})
-      .then(({data})=>{setServices(data.services);setPagination(data.pagination);setError('')})
-      .catch(e=>{setServices([]);setError(e.response?.data?.message||'Unable to load services.')})
-  },[search,category,sort,minPrice,maxPrice,page])
+    const timer=setTimeout(()=>setDebouncedSearch(search.trim()),250)
+    return()=>clearTimeout(timer)
+  },[search])
+  useEffect(()=>{
+    const controller=new AbortController()
+    api.get('/categories',{signal:controller.signal})
+      .then(({data})=>{
+        const options=data.categories.map(item=>({...item,icon:categories.find(c=>c.name===item.name)?.icon||Sparkles}))
+        setCategoryOptions(options.length?options:categories)
+      })
+      .catch(requestError=>{if(requestError.name!=='CanceledError')setCategoryError('Unable to load service categories.')})
+    return()=>controller.abort()
+  },[])
+  useEffect(()=>{
+    const controller=new AbortController()
+    setLoading(true)
+    setError('')
+    api.get('/services',{params:{search:debouncedSearch,category,sort,minPrice:minPrice||undefined,maxPrice:maxPrice||undefined,page,limit:9},signal:controller.signal})
+      .then(({data})=>{setServices(data.services);setPagination(data.pagination)})
+      .catch(requestError=>{
+        if(requestError.name==='CanceledError')return
+        setServices([])
+        setPagination(null)
+        setError(requestError.response?.data?.message||'Unable to load services.')
+      })
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false)})
+    return()=>controller.abort()
+  },[debouncedSearch,category,sort,minPrice,maxPrice,page])
   const changeFilter=(setter,value)=>{setter(value);setPage(1)}
+  const clearFilters=()=>{
+    setSearch('')
+    setCategory('')
+    setSort('name')
+    setMinPrice('')
+    setMaxPrice('')
+    setPage(1)
+  }
   return (
     <><Navbar/><main className="services-page">
       <section className="services-banner"><div><span>PROFESSIONAL SERVICES</span><h1>Book a Service</h1><p>Trusted professionals for every need.</p></div></section>
-      <div className="services-toolbar"><div className="service-search"><Search size={18}/><input value={search} onChange={e=>changeFilter(setSearch,e.target.value)} placeholder="Search for a service"/></div><div className="service-filters"><label>Min PKR<input aria-label="Minimum price" type="number" min="0" value={minPrice} onChange={e=>changeFilter(setMinPrice,e.target.value)}/></label><label>Max PKR<input aria-label="Maximum price" type="number" min="0" value={maxPrice} onChange={e=>changeFilter(setMaxPrice,e.target.value)}/></label><select aria-label="Sort services" value={sort} onChange={e=>changeFilter(setSort,e.target.value)}><option value="name">Name</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="rating">Top rated</option></select></div></div>
+      <div className="services-toolbar">
+        <div className="service-search"><Search size={18}/><input value={search} onChange={e=>changeFilter(setSearch,e.target.value)} placeholder="Search name, category, or keyword" aria-label="Search services"/></div>
+        <div className="service-filters">
+          <label>Min PKR<input aria-label="Minimum price" type="number" min="0" step="0.01" value={minPrice} onChange={e=>changeFilter(setMinPrice,e.target.value)}/></label>
+          <label>Max PKR<input aria-label="Maximum price" type="number" min="0" step="0.01" value={maxPrice} onChange={e=>changeFilter(setMaxPrice,e.target.value)}/></label>
+          <select aria-label="Sort services" value={sort} onChange={e=>changeFilter(setSort,e.target.value)}><option value="name">Name</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="rating">Top rated</option></select>
+          <button type="button" className="clear-service-filters" onClick={clearFilters} disabled={!search&&!category&&!minPrice&&!maxPrice&&sort==='name'}>Clear filters</button>
+        </div>
+      </div>
+      {categoryError&&<div className="alert" role="status">{categoryError}</div>}
       <div className="marketplace-layout">
         <aside className="category-sidebar"><h3>Categories</h3><button className={!category?'active':''} onClick={()=>changeFilter(setCategory,'')}><Sparkles size={17}/> All Services</button>{categoryOptions.map(c=><button className={category===c.name?'active':''} key={c.name} onClick={()=>changeFilter(setCategory,c.name)}><c.icon size={17}/> {c.name}</button>)}</aside>
-        <section className="marketplace-grid">{services.length ? services.map((s,index)=><motion.article className="market-service-card" key={s._id} initial={{opacity:0,y:16}} animate={{opacity:1,y:0}} transition={{delay:index*.05}}>
-          <div className="market-service-image"><img src={s.image||serviceImages[s.category] || serviceImages['Other Everyday Services']} alt={s.name}/><span><Star size={12} fill="currentColor"/> {s.ratingCount?s.ratingAverage.toFixed(1):'New'}</span></div>
-          <div className="market-service-body"><span>{s.category}</span><h3>{s.name}</h3><p>{s.description}</p><div><strong>PKR {s.basePrice.toLocaleString()}</strong><Link className="book-button" to={`/services/${s._id}`}>Book Now</Link></div></div>
-        </motion.article>) : <div className="empty-market"><Search/><h3>{error?'Services unavailable':'No services found'}</h3><p>{error||'Try another search or category.'}</p></div>}{pagination?.totalPages>1&&<div className="service-pagination"><button disabled={page<=1} onClick={()=>setPage(value=>value-1)}>Previous</button><span>Page {pagination.page} of {pagination.totalPages}</span><button disabled={page>=pagination.totalPages} onClick={()=>setPage(value=>value+1)}>Next</button></div>}</section>
+        <section className="marketplace-grid" aria-live="polite">
+          {loading?<div className="empty-market"><span className="service-loading" aria-hidden="true"></span><h3>Loading services...</h3></div>
+            :error?<div className="empty-market"><Search/><h3>Services unavailable</h3><p>{error}</p></div>
+              :services.length?services.map((s,index)=><motion.article className="market-service-card" key={s._id} initial={{opacity:0,y:16}} animate={{opacity:1,y:0}} transition={{delay:index*.05}}>
+                <div className="market-service-image"><img src={getServiceImage(s)} alt={s.name} onError={fallbackServiceImage}/><span><Star size={12} fill="currentColor"/> {s.ratingCount?s.ratingAverage.toFixed(1):'New'}{s.ratingCount?` (${s.ratingCount})`:''}</span></div>
+                <div className="market-service-body"><span>{s.category}</span><h3>{s.name}</h3><p>{s.description}</p><div className="service-card-meta"><span>Provider <strong>Matched after request</strong></span><span>Availability <strong>Request a time</strong></span></div><div className="service-card-actions"><strong>PKR {s.basePrice.toLocaleString()}</strong><Link className="service-details-button" to={`/services/${s._id}`}>View Details</Link><Link className="book-button" to={`/services/${s._id}`}>Book Now</Link></div></div>
+              </motion.article>)
+                :<div className="empty-market"><Search/><h3>No services found</h3><p>Try another search or category, or clear your filters.</p><button className="clear-service-filters" type="button" onClick={clearFilters}>Clear filters</button></div>}
+          {!loading&&!error&&pagination?.totalPages>1&&<div className="service-pagination"><button disabled={page<=1} onClick={()=>setPage(value=>value-1)}>Previous</button><span>Page {pagination.page} of {pagination.totalPages}</span><button disabled={page>=pagination.totalPages} onClick={()=>setPage(value=>value+1)}>Next</button></div>}
+        </section>
       </div>
     </main></>
   )
@@ -295,11 +357,18 @@ function ServiceDetails() {
   const [form, setForm] = useState({ scheduledAt:'', city:'', area:'', addressLine:'', notes:'' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    api.get(`/services/${id}`)
+    const controller=new AbortController()
+    setLoading(true)
+    setError('')
+    setService(null)
+    api.get(`/services/${id}`,{signal:controller.signal})
       .then(({ data }) => { setService(data.service); setError('') })
-      .catch(() => setError('Unable to load this service. Please return to the service list.'))
+      .catch((requestError) => {if(requestError.name!=='CanceledError')setError(requestError.response?.data?.message||'Unable to load this service. Please return to the service list.')})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false)})
+    return()=>controller.abort()
   }, [id])
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
@@ -326,10 +395,13 @@ function ServiceDetails() {
   return <><Navbar/><main className="service-detail-page">
     <Link to="/services" className="service-back"><ArrowLeft size={16}/> All services</Link>
     {error && <div className="alert">{error}</div>}
+    {loading&&<div className="mini-empty" role="status">Loading service details...</div>}
     {service && <div className="service-detail-layout">
       <article className="service-detail-card">
-        <img src={serviceImages[service.category] || serviceImages['Other Everyday Services']} alt={service.name}/>
-        <div><span>{service.category}</span><h1>{service.name}</h1><p>{service.description}</p><strong>PKR {service.basePrice.toLocaleString()}</strong></div>
+        <img src={getServiceImage(service)} alt={service.name} onError={fallbackServiceImage}/>
+        <div><span>{service.category}</span><h1>{service.name}</h1><p>{service.description}</p><strong>PKR {service.basePrice.toLocaleString()}</strong>
+          <div className="service-detail-meta"><span>Rating <strong>{service.ratingCount?`${service.ratingAverage.toFixed(1)} / 5 (${service.ratingCount})`:'New service'}</strong></span><span>Provider <strong>Matched after request</strong></span><span>Availability <strong>Request a preferred time</strong></span>{service.estimatedDuration&&<span>Estimated duration <strong>{service.estimatedDuration}</strong></span>}</div>
+        </div>
       </article>
       <form className="service-booking-form" onSubmit={submit}>
         <span>BOOK A SERVICE</span><h2>Choose a time and location</h2>

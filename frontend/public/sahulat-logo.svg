@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <g transform="rotate(-3 20 20)">
+    <path d="M13 1h14c6.63 0 12 5.37 12 12v14c0 6.63-5.37 12-12 12H4a3 3 0 0 1-3-3V13C1 6.37 6.37 1 13 1Z" fill="#064E3B" stroke="#D6AA55" stroke-width="2"/>
+    <text x="20" y="28" fill="#fff" font-family="Georgia, 'Times New Roman', serif" font-size="24" text-anchor="middle" transform="rotate(3 20 20)">S</text>
+  </g>
+</svg>

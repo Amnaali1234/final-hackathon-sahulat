@@ -29,6 +29,7 @@ cd backend
 Copy-Item .env.example .env
 npm install
 npm run seed
+npm run seed:services
 npm run dev
 ```
 
@@ -45,6 +46,7 @@ When upgrading an existing database from the older payment schema, run `npm run 
 | backend | `npm run dev` | Start API and Socket.IO |
 | backend | `npm start` | Start API without Nodemon |
 | backend | `npm run seed` | Idempotently add synthetic demo records without deleting existing data |
+| backend | `npm run seed:services` | Idempotently add the service catalog and active categories |
 | backend | `npm test` | Run focused API and business-rule tests |
 
 ## Seed accounts

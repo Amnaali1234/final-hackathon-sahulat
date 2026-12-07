@@ -30,7 +30,10 @@ export function AuthProvider({ children }) {
     return data.user
   }
   const logout = () => {
-    api.post('/auth/logout').catch(() => {})
+    const token = localStorage.getItem('sahulat_token')
+    if (token) {
+      api.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
+    }
     localStorage.removeItem('sahulat_token')
     localStorage.removeItem('sahulat_user')
     setUser(null)

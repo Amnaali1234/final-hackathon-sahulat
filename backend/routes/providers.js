@@ -7,6 +7,8 @@ const upload = require('../middleware/upload')
 const { notifyRole, notifyUser } = require('../utils/notifications')
 const { auth, requireRole } = require('../middleware/auth')
 
+const publicProviderFields = 'businessName bio categories serviceArea verificationStatus ratingAverage ratingCount available'
+
 function providerScheduleDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
   const date = new Date(`${value}T00:00:00.000Z`)
@@ -111,7 +113,9 @@ router.get('/', async (req, res, next) => {
       const area = req.query.area.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       filter.serviceArea = new RegExp(area, 'i')
     }
-    const providers = await ProviderProfile.find(filter).populate('user', 'name avatar phone')
+    const providers = await ProviderProfile.find(filter)
+      .select(publicProviderFields)
+      .populate('user', 'name avatar')
     res.json({ providers })
   } catch (error) { next(error) }
 })
@@ -149,7 +153,9 @@ router.get('/me', auth, requireRole('provider'), async (req, res, next) => {
 
 router.get('/:id', async (req, res, next) => {
   try {
-    const profile = await ProviderProfile.findOne({ _id: req.params.id, verificationStatus: 'approved' }).populate('user', 'name avatar')
+    const profile = await ProviderProfile.findOne({ _id: req.params.id, verificationStatus: 'approved' })
+      .select(publicProviderFields)
+      .populate('user', 'name avatar')
     if (!profile) return res.status(404).json({ message: 'Provider not found' })
     res.json({ profile })
   } catch (error) { next(error) }

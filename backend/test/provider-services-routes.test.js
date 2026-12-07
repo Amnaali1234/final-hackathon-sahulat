@@ -4,9 +4,11 @@ const { test } = require('node:test')
 const express = require('express')
 const jwt = require('jsonwebtoken')
 const Category = require('../models/Category')
+const ProviderProfile = require('../models/ProviderProfile')
 const Service = require('../models/Service')
 const User = require('../models/User')
 const categoryRoutes = require('../routes/categories')
+const providerRoutes = require('../routes/providers')
 const adminRoutes = require('../routes/admin')
 
 function request(port, path, { method = 'GET', body, token } = {}) {
@@ -83,4 +85,52 @@ test('admin category and service writes are role-protected and use active catego
   })
   assert.equal(serviceResponse.status, 201)
   assert.equal(serviceResponse.body.service.category, categoryPayload.name)
+})
+
+test('public provider routes omit phone numbers and verification documents', async (t) => {
+  const originalFind = ProviderProfile.find
+  const originalFindOne = ProviderProfile.findOne
+  const selections = []
+  const populationFields = []
+  const profile = {
+    _id: '507f1f77bcf86cd799439012',
+    businessName: 'Public Home Services',
+    categories: ['Home Services'],
+    serviceArea: 'Karachi',
+    verificationStatus: 'approved',
+    ratingAverage: 4.8,
+    ratingCount: 12,
+    available: true,
+    user: { _id: '507f1f77bcf86cd799439013', name: 'Public Provider' },
+  }
+  const query = () => ({
+    select(fields) { selections.push(fields); return this },
+    populate(_path, fields) { populationFields.push(fields); return Promise.resolve(profile) },
+  })
+  ProviderProfile.find = () => ({
+    select(fields) { selections.push(fields); return this },
+    populate(_path, fields) { populationFields.push(fields); return Promise.resolve([profile]) },
+  })
+  ProviderProfile.findOne = query
+
+  const app = express()
+  app.use('/providers', providerRoutes)
+  const server = http.createServer(app)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+    ProviderProfile.find = originalFind
+    ProviderProfile.findOne = originalFindOne
+  })
+
+  const port = server.address().port
+  const list = await request(port, '/providers')
+  const detail = await request(port, `/providers/${profile._id}`)
+  assert.equal(list.status, 200)
+  assert.equal(detail.status, 200)
+  assert.equal(selections.length, 2)
+  assert.ok(selections.every((fields) => !fields.split(' ').includes('documents')))
+  assert.deepEqual(populationFields, ['name avatar', 'name avatar'])
+  assert.equal('phone' in list.body.providers[0].user, false)
+  assert.equal('documents' in detail.body.profile, false)
 })

@@ -16,10 +16,10 @@ Protected requests use `Authorization: Bearer <JWT>`. Admin registration is not 
 ## Categories, services, and providers
 
 - `GET /categories` — active categories
-- `GET /services?search=&category=&minPrice=&maxPrice=&sort=&page=&limit=` — active services; sort values: `name`, `price-low`, `price-high`, `rating`; response includes `pagination`
+- `GET /services?search=&category=&minPrice=&maxPrice=&sort=&page=&limit=` — active services; case-insensitive partial search across service names, categories, descriptions, and keywords; sort values: `name`, `price-low`, `price-high`, `rating`; response includes `pagination`
 - `GET /services/:id`
-- `GET /providers?area=` — approved providers, optionally filtered by service area
-- `GET /providers/:id` — approved provider profile
+- `GET /providers?area=` — approved public provider fields, optionally filtered by service area
+- `GET /providers/:id` — approved public provider profile; excludes contact details and verification documents
 - `POST /providers/apply` — provider multipart application with up to five documents
 - `GET /providers/me`
 - `GET /providers/availability?from=YYYY-MM-DD&to=YYYY-MM-DD` — approved provider schedule (maximum 90 days)
