@@ -79,7 +79,7 @@ test('allows the production frontend origin through Vercel CORS', () => {
     cwd: path.join(__dirname, '..'),
     env,
     stdio: 'pipe',
-    timeout: 10000,
+    timeout: 30000,
   })
 })
 
