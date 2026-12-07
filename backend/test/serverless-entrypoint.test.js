@@ -49,6 +49,40 @@ test('imports upload middleware and the serverless app without filesystem or Clo
   })
 })
 
+test('allows the production frontend origin through Vercel CORS', () => {
+  const env = { ...process.env, VERCEL: '1', CLIENT_URL: 'http://localhost:5173' }
+  const script = `
+    const assert = require('node:assert/strict')
+    const app = require('./server')
+    const origin = 'https://final-hackathon-sahulat.vercel.app'
+    const server = app.listen(0, '127.0.0.1', async () => {
+      try {
+        const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/auth/login', {
+          method: 'OPTIONS',
+          headers: {
+            Origin: origin,
+            'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'content-type',
+          },
+        })
+        assert.equal(response.status, 204)
+        assert.equal(response.headers.get('access-control-allow-origin'), origin)
+      } catch (error) {
+        console.error(error)
+        process.exitCode = 1
+      } finally {
+        server.close()
+      }
+    })
+  `
+  execFileSync(process.execPath, ['-e', script], {
+    cwd: path.join(__dirname, '..'),
+    env,
+    stdio: 'pipe',
+    timeout: 10000,
+  })
+})
+
 test('connects MongoDB before handling API requests', async (t) => {
   const originalUri = process.env.MONGO_URI
   const originalConnect = mongoose.connect

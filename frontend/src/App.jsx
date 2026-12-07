@@ -12,7 +12,7 @@ import {
   Stethoscope
 } from 'lucide-react'
 import { io } from 'socket.io-client'
-import api from './services/api'
+import api, { API_URL } from './services/api'
 import { useAuth } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
 
@@ -756,7 +756,7 @@ export default function App() {
   const {user}=useAuth()
   useEffect(()=>{
     if(!user)return
-    const socket=io(import.meta.env.VITE_API_URL || 'http://localhost:5000',{auth:{token:localStorage.getItem('sahulat_token')},transports:['websocket']})
+    const socket=io(API_URL,{auth:{token:localStorage.getItem('sahulat_token')},transports:['websocket']})
     socket.on('booking:status',()=>window.dispatchEvent(new Event('sahulat-notification')))
     socket.on('booking:new',()=>window.dispatchEvent(new Event('sahulat-notification')))
     socket.on('notification:new',()=>window.dispatchEvent(new Event('sahulat-notification')))

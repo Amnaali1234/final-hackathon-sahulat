@@ -10,7 +10,12 @@ const connectDB = require('./config/db')
 const authenticateSocket = require('./utils/socketAuth')
 
 const PORT = process.env.PORT || 5000
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173'
+const configuredClientOrigins = (process.env.CLIENT_URL || (process.env.VERCEL === '1' ? '' : 'http://localhost:5173'))
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+if (process.env.VERCEL === '1') configuredClientOrigins.push('https://final-hackathon-sahulat.vercel.app')
+const CLIENT_ORIGINS = [...new Set(configuredClientOrigins)]
 
 const app = express()
 app.use(helmet({ crossOriginResourcePolicy: false }))
@@ -19,7 +24,7 @@ app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }))
 
 app.use(
   cors({
-    origin: CLIENT_URL.split(','),
+    origin: CLIENT_ORIGINS,
     credentials: true,
   }),
 )
@@ -54,7 +59,7 @@ const server = http.createServer(app)
 
 const io = new Server(server, {
   cors: {
-    origin: CLIENT_URL,
+    origin: CLIENT_ORIGINS,
   },
 })
 
