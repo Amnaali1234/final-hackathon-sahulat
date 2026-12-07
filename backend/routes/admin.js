@@ -111,6 +111,14 @@ router.get('/providers/:id/documents/:documentId', async (req, res, next) => {
     const provider = await ProviderProfile.findById(req.params.id)
     const document = provider?.documents.id(req.params.documentId)
     if (!document) return res.status(404).json({ message: 'Document not found' })
+    if (typeof document.path === 'string' && document.path.startsWith('https://res.cloudinary.com/')) {
+      const documentUrl = new URL(document.path)
+      const storedDocument = await fetch(documentUrl, { redirect: 'error' })
+      if (!storedDocument.ok) return res.status(502).json({ message: 'Stored document could not be retrieved' })
+      res.setHeader('Content-Disposition', `inline; filename="${document.name}"`)
+      res.setHeader('Content-Type', document.mimeType || 'application/octet-stream')
+      return res.send(Buffer.from(await storedDocument.arrayBuffer()))
+    }
     const filePath = path.join(__dirname, '..', 'uploads', 'providers', document.path)
     if (!fs.existsSync(filePath)) return res.status(404).json({ message: 'Stored document not found' })
     res.setHeader('Content-Disposition', `inline; filename="${document.name}"`)
